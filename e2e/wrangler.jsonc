@@ -1,0 +1,18 @@
+// Test-only Worker: the real OpenNext bundle, with a throwaway local D1.
+// Never deployed; the database id is a placeholder on purpose.
+{
+  "name": "pinkhouse-e2e",
+  "main": "worker-entry.mjs",
+  "compatibility_date": "2025-04-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "../.open-next/assets", "binding": "ASSETS" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "pinkhouse-e2e",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "../drizzle",
+    },
+  ],
+  "vars": { "CF_ACCESS_TEAM_DOMAIN": "e2e-team", "CF_ACCESS_AUD": "e2e-aud" },
+}

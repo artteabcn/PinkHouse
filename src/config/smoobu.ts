@@ -35,6 +35,14 @@ export const ROOM_TO_APARTMENT_ID: Record<string, number> = {
   family: 3040771,
 };
 
+// English names for owner-facing mail and the admin bookings list.
+export const ROOM_LABELS: Record<string, string> = {
+  villa: "Entire Villa",
+  cosy: "Cosy Room",
+  deluxe: "Deluxe Room",
+  family: "Family Room",
+};
+
 // Largest party (adults + children) each category can host.
 export const ROOM_MAX_GUESTS: Record<string, number> = {
   villa: 14,
