@@ -4,7 +4,11 @@ import { BookingSchema, type BookingInput } from "@/lib/validations/booking";
 import { sendOwnerEmail, bookingOwnerEmail, captureFailureOwnerEmail } from "@/lib/owner-email";
 import { sendBookingConfirmation } from "@/lib/guest-email";
 import { createReservation, SmoobuError } from "@/lib/smoobu";
-import { ROOM_TO_APARTMENT_ID, SMOOBU_CHANNEL_ID_DIRECT_WEBSITE } from "@/config/smoobu";
+import {
+  ROOM_LABELS,
+  ROOM_TO_APARTMENT_ID,
+  SMOOBU_CHANNEL_ID_DIRECT_WEBSITE,
+} from "@/config/smoobu";
 import { fitsParty } from "@/lib/availability";
 import { getDbOrNull } from "@/lib/db/get-db";
 import { bookings } from "@/db/schema";
@@ -202,12 +206,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     });
   }
 
-  const ROOM_LABELS: Record<string, string> = {
-    villa: "Entire Villa",
-    cosy: "Cosy Room",
-    deluxe: "Deluxe Room",
-    family: "Family Room",
-  };
   const roomName = ROOM_LABELS[parsed.roomId] ?? parsed.roomId;
   const guests = parsed.adults + parsed.children;
 

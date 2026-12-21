@@ -200,4 +200,59 @@ export async function createReservation(
   });
 }
 
+// One entry of GET /reservations (docs.smoobu.com -> "Get Bookings"). Guest
+// name, email and phone come back as empty strings unless the API key has the
+// "Guest Data (PII)" box ticked.
+export interface SmoobuReservation {
+  id: number;
+  type?: string; // "reservation" | "modification of booking" | "cancellation"
+  arrival: string;
+  departure: string;
+  "created-at"?: string;
+  apartment?: { id: number; name?: string };
+  channel?: { id: number; channel_id?: number; name?: string };
+  "guest-name"?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  adults?: number | null;
+  children?: number | null;
+  notice?: string | null;
+  price?: number | string | null;
+  "price-paid"?: string | boolean | null;
+  language?: string | null;
+  "is-blocked-booking"?: boolean;
+}
+
+interface ReservationPage {
+  page_count: number;
+  page: number;
+  bookings: SmoobuReservation[];
+}
+
+const RESERVATION_PAGE_SIZE = 100; // the documented maximum
+const RESERVATION_MAX_PAGES = 10;
+
+/** Reservations whose departure falls in the range, cancelled ones included. */
+export async function listReservations(range: {
+  departureFrom: string;
+  departureTo?: string;
+}): Promise<{ reservations: SmoobuReservation[]; truncated: boolean }> {
+  const reservations: SmoobuReservation[] = [];
+  let pageCount = 1;
+  for (let page = 1; page <= pageCount && page <= RESERVATION_MAX_PAGES; page += 1) {
+    const params = new URLSearchParams({
+      departureFrom: range.departureFrom,
+      excludeBlocked: "true",
+      showCancellation: "true",
+      pageSize: String(RESERVATION_PAGE_SIZE),
+      page: String(page),
+    });
+    if (range.departureTo) params.set("departureTo", range.departureTo);
+    const data = await smoobuFetch<ReservationPage>(`/reservations?${params.toString()}`);
+    reservations.push(...data.bookings);
+    pageCount = data.page_count;
+  }
+  return { reservations, truncated: pageCount > RESERVATION_MAX_PAGES };
+}
+
 export { SmoobuError };

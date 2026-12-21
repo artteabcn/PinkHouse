@@ -1,8 +1,21 @@
 import React from "react";
 import Link from "next/link";
-import { FileText, BedDouble, ImageIcon, ExternalLink, ConciergeBell } from "lucide-react";
+import {
+  FileText,
+  BedDouble,
+  ImageIcon,
+  ExternalLink,
+  ConciergeBell,
+  CalendarCheck,
+} from "lucide-react";
 
 const CARDS = [
+  {
+    href: "/content/bookings",
+    icon: CalendarCheck,
+    title: "Bookings",
+    description: "Website reservations with each guest's email and phone number.",
+  },
   {
     href: "/content/text",
     icon: FileText,

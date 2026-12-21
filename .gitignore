@@ -10,6 +10,11 @@ out/
 .open-next/
 .wrangler/
 
+# Playwright
+e2e/.state/
+test-results/
+playwright-report/
+
 # Environment
 .env.local
 .env.*.local

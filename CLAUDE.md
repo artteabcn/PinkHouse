@@ -87,6 +87,8 @@ Native booking flow on `/book` (no iframe widget — uses Smoobu's REST API dire
 - Channel ID for direct-website reservations: **5722806**
 - Apartment IDs: `3040741` (the whole house, sold as the `villa` category) plus the six rooms `3040751, 3040756, 3040766, 3040771, 3040776, 3040781` (categories `cosy` / `deluxe` / `family`), mapped by `APARTMENT_TO_ROOM_ID` in `src/config/smoobu.ts` (see the Rooms section below). The booking pipeline resolves apartment ↔ roomId via that config (Zod uses `z.string()`); update the map when categories change. The Smoobu account also lists two unrelated properties (QUESADA `3045336`, RESIDENCE BISCHHEIM `3045331`) — these are intentionally **excluded** from `SMOOBU_APARTMENT_IDS`.
 
+**Admin bookings list:** `/content/bookings` reads `GET /reservations`. Guest name, email and phone come back empty unless the API key has **Guest Data (PII)** ticked (Smoobu → Settings → Advanced → API Keys).
+
 **Charge model:** 50% **non-refundable deposit** collected at booking time (in THB) via Stripe. Balance is paid on arrival in cash or by card. The percentage lives in `src/config/payments.ts` (`DEPOSIT_PERCENT`) — flip that constant to change the split. The non-refundability is enforced by a required acknowledgement checkbox at the payment step + matching copy in all four locales; Stripe itself can still issue refunds from the dashboard at the owner's discretion.
 
 **Booking flow:**
@@ -119,7 +121,7 @@ Three room categories spanning 6 physical units in Smoobu, plus the whole-house 
 
 Capacity (`ROOM_MAX_GUESTS`) and Smoobu's per-apartment minimum stay are enforced by `src/lib/availability.ts` in both `/api/availability` and `/api/payment-intent`.
 
-The displayed "from" price lives in `messages/*.json` (`rooms.items[n].price`) as a marketing teaser — actual nightly rates come from Smoobu's `/rates` endpoint at booking time. The availability results dedupe by category (one card per Cosy/Deluxe/Family, cheapest available unit represents it). Smoobu's REST API exposes only structured facts (occupancy, beds, price) per apartment — the room descriptions are website copy, not pulled from Smoobu. To add/change a room type: update `APARTMENT_TO_ROOM_ID` + `ROOM_TO_APARTMENT_ID` in `src/config/smoobu.ts`, append a matching item to `rooms.items` in all four locale files, add a `rooms.<id>.cover` slot in `IMAGE_SLOTS` (`src/lib/content.ts`), a section in the CMS `src/app/content/rooms/page.tsx`, and a label in `ROOM_LABELS` (`src/app/api/booking/route.ts`).
+The displayed "from" price lives in `messages/*.json` (`rooms.items[n].price`) as a marketing teaser — actual nightly rates come from Smoobu's `/rates` endpoint at booking time. The availability results dedupe by category (one card per Cosy/Deluxe/Family, cheapest available unit represents it). Smoobu's REST API exposes only structured facts (occupancy, beds, price) per apartment — the room descriptions are website copy, not pulled from Smoobu. To add/change a room type: update `APARTMENT_TO_ROOM_ID` + `ROOM_TO_APARTMENT_ID` in `src/config/smoobu.ts`, append a matching item to `rooms.items` in all four locale files, add a `rooms.<id>.cover` slot in `IMAGE_SLOTS` (`src/lib/content.ts`), a section in the CMS `src/app/content/rooms/page.tsx`, and a label in `ROOM_LABELS` (`src/config/smoobu.ts`).
 
 **Min-stay:** Smoobu enforces a `min_length_of_stay` (currently 2 nights). `/api/availability` reads it live from the `/rates` arrival-date data and returns `minStayRequired`; `BookingForm` shows `booking.minStayNotice` when a search is shorter than the required minimum — nothing is hardcoded.
 
@@ -137,6 +139,10 @@ The displayed "from" price lives in `messages/*.json` (`rooms.items[n].price`) a
 | `src/lib/validations/contact.ts`        | Zod schema for contact form                                                                          |
 | `src/app/api/contact/route.ts`          | Contact form API                                                                                     |
 | `src/app/api/booking/route.ts`          | Booking API                                                                                          |
+| `src/app/content/bookings/page.tsx`     | Admin list of Smoobu + website bookings with guest contacts (personal data: keep `requireAdmin()`)   |
+| `src/lib/db/bookings.ts`                | Booking queries; what counts as a booking vs an unfinished attempt                                   |
+| `src/lib/admin-bookings.ts`             | Merges Smoobu reservations with website rows; what counts as a direct booking                        |
+| `e2e/`, `playwright.config.ts`          | Browser tests on the real Worker bundle with a throwaway D1 (`e2e/seed.sql`)                         |
 | `messages/*.json`                       | i18n strings — en/fr/de/th (incl. `seo.*`)                                                           |
 | `wrangler.toml`                         | Cloudflare D1 + Pages config                                                                         |
 | `open-next.config.ts`                   | OpenNext Cloudflare adapter config                                                                   |
@@ -216,6 +222,14 @@ just a `{ path, label, multiline? }` referencing a dot-path into the messages tr
 
 **Local dev:** `getAdminUser()` returns `{ email: "dev@local" }` when `NODE_ENV !== "production"`,
 so /content is accessible without setting up Access locally.
+
+---
+
+## Testing
+
+- `pnpm test` — unit tests. `pnpm test:e2e` — builds the Cloudflare bundle, seeds a local throwaway D1 and runs Playwright in the installed Edge (`E2E_SKIP_BUILD=1` reuses the last build). Never point it at the remote database.
+- Browser tests cover `/content/bookings` and admin access control only; the public pages and booking flow have none yet.
+- The patch and build settings live in the `pnpm` field of `package.json`, which pnpm 11+ ignores: install with `npx pnpm@10 install --frozen-lockfile`.
 
 ---
 
