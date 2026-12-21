@@ -1,10 +1,23 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { generateKeyPair, importJWK, SignJWT } from "jose";
 
-const SEEDED_EMAILS = ["alice@example.com", "somchai@example.com", "uma@example.com"];
+const SEEDED_EMAILS = [
+  "alice@example.com",
+  "somchai@example.com",
+  "uma@example.com",
+  "bella@example.com",
+  "rita@example.com",
+];
+
+const VIEWS = [
+  "/content/bookings",
+  "/content/bookings?source=direct",
+  "/content/bookings?when=past",
+  "/content/bookings?view=unfinished",
+];
 
 type SigningKey = Parameters<SignJWT["sign"]>[0];
 
@@ -60,7 +73,7 @@ test.describe("access control", () => {
   for (const [label, headers] of attempts) {
     test(`guest details are not sent with ${label}`, async ({ request }) => {
       for (const extra of [{}, { RSC: "1" }] as Record<string, string>[]) {
-        for (const url of ["/content/bookings", "/content/bookings?view=unfinished"]) {
+        for (const url of VIEWS) {
           const response = await request.get(url, {
             headers: { ...(await headers()), ...extra },
           });
@@ -84,6 +97,9 @@ test.describe("access control", () => {
 test.describe("signed in", () => {
   test.beforeEach(async ({ page }) => signIn(page));
 
+  const names = (page: Page): Locator => page.getByRole("article").getByRole("heading");
+  const card = (page: Page, name: string | RegExp): Locator => page.getByRole("article", { name });
+
   test("is reachable from the content dashboard", async ({ page }) => {
     await page.goto("/content");
     await page
@@ -93,18 +109,18 @@ test.describe("signed in", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Bookings" })).toBeVisible();
   });
 
-  test("lists bookings newest first with contact links", async ({ page }) => {
+  test("lists upcoming stays from every channel, soonest first", async ({ page }) => {
     await page.goto("/content/bookings");
-    const cards = page.getByRole("article");
-    await expect(cards).toHaveCount(4);
-    await expect(cards.getByRole("heading")).toContainText([
+    await expect(names(page)).toHaveText([
       "Alice Martin",
       "Somchai Jaidee",
-      "Maximiliane",
-      "Rita Refund",
+      "Bella Airbnb",
+      "Carl Cancelled",
+      /^Maximiliane/,
+      "Dora Direct",
     ]);
 
-    const alice = page.getByRole("article", { name: "Alice Martin" });
+    const alice = card(page, "Alice Martin");
     await expect(alice.getByRole("link", { name: "alice@example.com" })).toHaveAttribute(
       "href",
       "mailto:alice@example.com"
@@ -123,26 +139,75 @@ test.describe("signed in", () => {
     await expect(alice).toContainText("Arriving late");
 
     // A local number has no country code, so no WhatsApp link.
-    const somchai = page.getByRole("article", { name: "Somchai Jaidee" });
+    const somchai = card(page, "Somchai Jaidee");
     await expect(somchai.getByRole("link", { name: "WhatsApp" })).toHaveCount(0);
     await expect(somchai).toContainText("Deposit not captured");
 
-    await expect(page.getByRole("article", { name: /Maximiliane/ })).toContainText("check Smoobu");
-    await expect(page.getByRole("article", { name: "Rita Refund" })).toContainText("Refunded");
+    const bella = card(page, "Bella Airbnb");
+    await expect(bella).toContainText("Airbnb");
+    await expect(bella).toContainText("7,000 THB");
+    await expect(card(page, "Carl Cancelled")).toContainText("Cancelled");
+    await expect(card(page, /Maximiliane/)).toContainText("check Smoobu");
+  });
+
+  test("switches between all and direct bookings", async ({ page }) => {
+    await page.goto("/content/bookings");
+    const source = page.getByRole("navigation", { name: "Booking source" });
+    await source.getByRole("link", { name: "Direct only" }).click();
+    await expect(names(page)).toHaveText([
+      "Alice Martin",
+      "Somchai Jaidee",
+      /^Maximiliane/,
+      "Dora Direct",
+    ]);
+    await source.getByRole("link", { name: "All" }).click();
+    await expect(names(page)).toHaveCount(6);
+  });
+
+  test("shows past stays, latest first, and keeps the switch", async ({ page }) => {
+    await page.goto("/content/bookings");
+    await page.getByRole("link", { name: "Past" }).click();
+    await expect(names(page)).toHaveText(["Rita Refund", "Paul Past"]);
+    await expect(card(page, "Rita Refund")).toContainText("Refunded");
+    await page.getByRole("link", { name: "Direct only" }).click();
+    await expect(names(page)).toHaveText(["Rita Refund"]);
+    await expect(page).toHaveURL(/when=past/);
+  });
+
+  test("still lists website bookings when Smoobu is down", async ({ page }) => {
+    await page.context().setExtraHTTPHeaders({
+      "cf-access-jwt-assertion": await accessToken(await testKey()),
+      "x-e2e-smoobu": "down",
+    });
+    await page.goto("/content/bookings");
+    await expect(page.getByRole("main").getByRole("alert")).toContainText("could not be reached");
+    await expect(names(page)).toHaveText(["Alice Martin", "Somchai Jaidee", /^Maximiliane/]);
+  });
+
+  test("says why when Smoobu withholds guest details", async ({ page }) => {
+    await page.context().setExtraHTTPHeaders({
+      "cf-access-jwt-assertion": await accessToken(await testKey()),
+      "x-e2e-smoobu": "withheld",
+    });
+    await page.goto("/content/bookings");
+    await expect(page.getByRole("main").getByRole("alert")).toContainText("Guest Data (PII)");
+    // Website bookings still have their contacts from the website database.
+    await expect(card(page, "Alice Martin")).toContainText("alice@example.com");
+    await expect(card(page, "Guest name not shared").first()).toBeVisible();
   });
 
   test("keeps unfinished attempts apart", async ({ page }) => {
     await page.goto("/content/bookings");
     await page.getByRole("link", { name: "Unfinished" }).click();
     await expect(page.getByRole("article")).toHaveCount(2);
-    const uma = page.getByRole("article", { name: "Uma Unfinished" });
+    const uma = card(page, "Uma Unfinished");
     await expect(uma).toContainText("Not completed");
     // The amount written before capture must not read as money received.
     await expect(uma).not.toContainText("1,300 THB");
-    await expect(page.getByRole("article", { name: "Felix Failed" })).toContainText("Failed");
+    await expect(card(page, "Felix Failed")).toContainText("Failed");
   });
 
-  for (const url of ["/content/bookings", "/content/bookings?view=unfinished"]) {
+  for (const url of VIEWS) {
     test(`fits the screen and passes axe: ${url}`, async ({ page }) => {
       await page.goto(url);
       await expect(page.getByRole("article").first()).toBeVisible();

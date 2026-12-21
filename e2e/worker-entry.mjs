@@ -2,6 +2,7 @@
 // stand-in is the public key list it downloads, which is answered here with the
 // key generated for this run. Everything else is the production bundle.
 import worker from "../.open-next/worker.js";
+import { answerSmoobu, smoobuMode } from "./smoobu-list-stub.mjs";
 
 const CERTS_URL = "https://e2e-team.cloudflareaccess.com/cdn-cgi/access/certs";
 let patched = false;
@@ -15,6 +16,9 @@ function serveTestKeys(jwks) {
         new Response(jwks, { headers: { "content-type": "application/json" } })
       );
     }
+    if (url.startsWith("https://login.smoobu.com/")) {
+      return Promise.resolve(answerSmoobu(input, init));
+    }
     return realFetch(input, init);
   };
 }
@@ -25,7 +29,8 @@ const entry = {
       serveTestKeys(env.E2E_JWKS);
       patched = true;
     }
-    return worker.fetch(request, env, ctx);
+    const mode = request.headers.get("x-e2e-smoobu") ?? "ok";
+    return smoobuMode.run(mode, () => worker.fetch(request, env, ctx));
   },
 };
 

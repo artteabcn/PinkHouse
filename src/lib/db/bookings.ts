@@ -32,7 +32,10 @@ function viewFilter(view: BookingView): SQL | undefined {
 }
 
 /** Newest first. Returns null when the database is not reachable. */
-export async function listBookings(view: BookingView): Promise<BookingList | null> {
+export async function listBookings(
+  view: BookingView,
+  limit: number = BOOKING_LIST_LIMIT
+): Promise<BookingList | null> {
   const db = await getDbOrNull();
   if (!db) return null;
   const where = viewFilter(view);
@@ -42,7 +45,7 @@ export async function listBookings(view: BookingView): Promise<BookingList | nul
       .from(bookings)
       .where(where)
       .orderBy(desc(bookings.createdAt), desc(bookings.id))
-      .limit(BOOKING_LIST_LIMIT),
+      .limit(limit),
     db.select({ total: count() }).from(bookings).where(where),
   ]);
   return { rows, total: totals[0]?.total ?? rows.length };

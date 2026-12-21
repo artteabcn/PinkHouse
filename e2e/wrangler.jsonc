@@ -14,5 +14,11 @@
       "migrations_dir": "../drizzle",
     },
   ],
-  "vars": { "CF_ACCESS_TEAM_DOMAIN": "e2e-team", "CF_ACCESS_AUD": "e2e-aud" },
+  // Made-up values; Smoobu is stubbed.
+  "vars": {
+    "CF_ACCESS_TEAM_DOMAIN": "e2e-team",
+    "CF_ACCESS_AUD": "e2e-aud",
+    "SMOOBU_API_KEY": "e2e-smoobu-key",
+    "SMOOBU_API_SECRET": "e2e-smoobu-secret",
+  },
 }
