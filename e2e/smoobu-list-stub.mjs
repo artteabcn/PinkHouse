@@ -52,11 +52,27 @@ function reservations() {
   ];
 }
 
+// Every night of the asked range is free, for the booking search.
+function rates(url) {
+  const from = Date.parse(url.searchParams.get("start_date"));
+  const to = Date.parse(url.searchParams.get("end_date"));
+  const data = {};
+  for (const id of url.searchParams.getAll("apartments[]")) {
+    data[id] = {};
+    for (let at = from; at <= to; at += 86_400_000) {
+      const night = new Date(at).toISOString().slice(0, 10);
+      data[id][night] = { price: 1500, min_length_of_stay: 2, available: 1 };
+    }
+  }
+  return Response.json({ data });
+}
+
 export function answerSmoobu(input, init) {
   const request = new Request(input, init);
   const url = new URL(request.url);
   const mode = smoobuMode.getStore() ?? "ok";
   if (!request.headers.get("x-signature")) return Response.json({}, { status: 401 });
+  if (url.pathname === "/api/rates" && request.method === "GET") return rates(url);
   if (url.pathname !== "/api/reservations" || request.method !== "GET") {
     return Response.json({}, { status: 404 });
   }

@@ -20,5 +20,6 @@
     "CF_ACCESS_AUD": "e2e-aud",
     "SMOOBU_API_KEY": "e2e-smoobu-key",
     "SMOOBU_API_SECRET": "e2e-smoobu-secret",
+    "MEDIA_PUBLIC_URL": "https://media.e2e.test",
   },
 }

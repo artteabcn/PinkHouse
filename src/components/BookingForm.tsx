@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import Image from "next/image";
+import RoomImageCarousel from "@/components/RoomImageCarousel";
+import type { RoomPhoto } from "@/lib/room-photos";
 import { useTranslations, useLocale } from "next-intl";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -96,7 +97,12 @@ function getStripe(): Promise<StripeJs | null> {
   return stripePromise;
 }
 
-export default function BookingForm(): React.JSX.Element {
+interface BookingFormProps {
+  /** Photos per room category, from the same Media slots as the home page. */
+  roomPhotos: Record<string, RoomPhoto[]>;
+}
+
+export default function BookingForm({ roomPhotos }: BookingFormProps): React.JSX.Element {
   const t = useTranslations("booking");
   const tRooms = useTranslations("rooms");
   const locale = useLocale();
@@ -422,13 +428,14 @@ export default function BookingForm(): React.JSX.Element {
                     key={room.apartmentId}
                     className="bg-brand-cream grid overflow-hidden rounded-2xl ring-1 ring-black/5 md:grid-cols-[280px_1fr]"
                   >
-                    <div className="relative aspect-[4/3] md:aspect-auto md:h-full">
-                      <Image
-                        src={roomFallbackImage(room.roomId)}
-                        alt={label}
-                        fill
-                        className="object-cover"
-                        sizes="(max-width: 768px) 100vw, 280px"
+                    <div>
+                      <RoomImageCarousel
+                        images={
+                          roomPhotos[room.roomId ?? ""] ?? [
+                            { url: roomFallbackImage(room.roomId), alt: label },
+                          ]
+                        }
+                        className="md:aspect-auto md:h-full md:min-h-[210px]"
                       />
                     </div>
 

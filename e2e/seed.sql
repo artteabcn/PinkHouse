@@ -23,3 +23,11 @@ VALUES
   ('Felix Failed', 'felix@example.com', '+1 415 555 0100', 'cosy', date('now', '+90 days'), date('now', '+92 days'), 2,
    NULL, 'failed', NULL, 2600, 'failed', 1300, 'en',
    '2026-12-06 03:00:00', '2026-12-06 03:00:00');
+
+-- Uploaded room photos: cosy has all three, family only a cover, deluxe none.
+INSERT INTO content_images (slot, r2_key) VALUES
+  ('rooms.cosy.cover', 'cosy-1.jpg'),
+  ('rooms.cosy.1', 'cosy-2.jpg'),
+  ('rooms.cosy.2', 'cosy-3.jpg'),
+  ('rooms.family.cover', 'family-1.jpg'),
+  ('rooms.villa.cover', 'villa-1.jpg');

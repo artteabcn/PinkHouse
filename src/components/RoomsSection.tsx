@@ -1,9 +1,8 @@
 import React from "react";
 import { getTranslations, getLocale } from "next-intl/server";
 import { BedDouble, Users, Eye } from "lucide-react";
-import { getImageUrl, getImage } from "@/lib/content";
+import { getRoomPhotos } from "@/lib/room-photos";
 import RoomImageCarousel from "@/components/RoomImageCarousel";
-import { roomFallbackImage } from "@/config/smoobu";
 import { cn } from "@/lib/utils";
 
 interface RoomItem {
@@ -22,21 +21,7 @@ export default async function RoomsSection(): Promise<React.JSX.Element> {
   const locale = await getLocale();
   const rooms = t.raw("items") as RoomItem[];
 
-  const roomImageSets = await Promise.all(
-    rooms.map(async (room) => {
-      const [cover, extra1, extra2] = await Promise.all([
-        getImageUrl(`rooms.${room.id}.cover`, roomFallbackImage(room.id)),
-        getImage(`rooms.${room.id}.1`),
-        getImage(`rooms.${room.id}.2`),
-      ]);
-      const images = [
-        { url: cover, alt: room.name },
-        ...(extra1 ? [{ url: extra1.url, alt: `${room.name} — photo 2` }] : []),
-        ...(extra2 ? [{ url: extra2.url, alt: `${room.name} — photo 3` }] : []),
-      ];
-      return images;
-    })
-  );
+  const roomImageSets = await Promise.all(rooms.map((room) => getRoomPhotos(room.id, room.name)));
 
   return (
     <section id="rooms" className="bg-white py-20">
