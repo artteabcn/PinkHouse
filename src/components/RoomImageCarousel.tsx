@@ -3,6 +3,7 @@
 import React, { useState, useCallback, useEffect } from "react";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface CarouselImage {
   url: string;
@@ -11,10 +12,13 @@ interface CarouselImage {
 
 interface RoomImageCarouselProps {
   images: CarouselImage[];
+  /** Extra classes for the card strip, e.g. to change its height. */
+  className?: string;
 }
 
 export default function RoomImageCarousel({
   images,
+  className,
 }: RoomImageCarouselProps): React.JSX.Element | null {
   const [current, setCurrent] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -43,7 +47,7 @@ export default function RoomImageCarousel({
   return (
     <>
       {/* Card image strip */}
-      <div className="group relative aspect-[4/3] overflow-hidden">
+      <div className={cn("group relative aspect-[4/3] overflow-hidden", className)}>
         <Image
           src={images[current].url}
           alt={images[current].alt}

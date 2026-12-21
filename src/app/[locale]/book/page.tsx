@@ -9,6 +9,7 @@ import BookingForm from "@/components/BookingForm";
 import WhatsAppButton from "@/components/WhatsAppButton";
 import { SITE, alternateLanguages, localePath } from "@/config/site";
 import { getImageUrl } from "@/lib/content";
+import { getRoomPhotos, type RoomPhoto } from "@/lib/room-photos";
 
 interface PageProps {
   params: Promise<{ locale: string }>;
@@ -87,8 +88,20 @@ function BookingPerks(): React.JSX.Element {
   );
 }
 
+async function loadRoomPhotos(): Promise<Record<string, RoomPhoto[]>> {
+  const t = await getTranslations("rooms");
+  const rooms = t.raw("items") as { id: string; name: string }[];
+  const entries = await Promise.all(
+    rooms.map(async (room) => [room.id, await getRoomPhotos(room.id, room.name)] as const)
+  );
+  return Object.fromEntries(entries);
+}
+
 export default async function BookPage(): Promise<React.JSX.Element> {
-  const logoUrl = await getImageUrl("logo", "/logo.png");
+  const [logoUrl, roomPhotos] = await Promise.all([
+    getImageUrl("logo", "/logo.png"),
+    loadRoomPhotos(),
+  ]);
   return (
     <main>
       <Nav logoUrl={logoUrl} />
@@ -98,7 +111,7 @@ export default async function BookPage(): Promise<React.JSX.Element> {
         <div className="mx-auto max-w-4xl px-8">
           <BookingPerks />
           <div className="mt-12">
-            <BookingForm />
+            <BookingForm roomPhotos={roomPhotos} />
           </div>
         </div>
       </section>
